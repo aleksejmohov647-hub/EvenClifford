@@ -1,0 +1,22 @@
+name: Build & Check Zero-Sorry (Mathlib)
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Lean 4 project with Mathlib cache
+        uses: leanprover/lean-action@v1
+        with:
+          lake-build-args: "--wfail"
+          test: false
+          lint: false
