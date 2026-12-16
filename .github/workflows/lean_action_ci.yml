@@ -14,19 +14,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install elan and update manifest
-        uses: leanprover/lean-action@v1
-        with:
-          build: false
-          test: false
-          lint: false
-          use-mathlib-cache: false
-
-      - name: Generate full lake-manifest.json
-        run: lake update
+      - name: Audit for sorry, admit, and custom axioms
+        run: |
+          FILES=$(find . -name "*.lean" -not -path "./.lake/*")
+          if [ -z "$FILES" ]; then
+            echo "Error: no .lean files found."
+            exit 1
+          fi
+          if printf '%s\n' "$FILES" | xargs -r sed 's/--.*//' | grep -nE '\b(sorry|admit|axiom)\b'; then
+            echo "Error: found 'sorry', 'admit', or custom 'axiom'."
+            exit 1
+          fi
 
       - name: Build Lean 4 project with Mathlib cache
         uses: leanprover/lean-action@v1
         with:
+          build: true
           test: false
           lint: false
+          use-mathlib-cache: true
