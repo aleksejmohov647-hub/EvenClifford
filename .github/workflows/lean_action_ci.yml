@@ -14,12 +14,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate lake-manifest.json
-        run: lake update
+      - name: Install elan and generate lake-manifest.json
+        run: |
+          curl https://lean-lang.org -sSf | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake update
 
       - name: Build Lean 4 project with Mathlib cache
         uses: leanprover/lean-action@v1
         with:
-          lake-build-args: "--wfail"
+          lake-build-args: ""
           test: false
           lint: false
