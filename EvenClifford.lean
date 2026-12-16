@@ -1,7 +1,5 @@
-import Mathlib.LinearAlgebra.Matrix.SkewAdjoint
 import Mathlib.Algebra.Lie.SkewAdjoint
 import Mathlib.LinearAlgebra.CliffordAlgebra.Basic
-import Mathlib.Data.Nat.Parity
 import Mathlib.Data.Fintype.Card
 
 open scoped Matrix
