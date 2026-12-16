@@ -16,7 +16,7 @@ jobs:
 
       - name: Install elan and generate lake-manifest.json
         run: |
-          curl https://lean-lang.org -sSf | sh -s -- -y --default-toolchain none
+          curl -sSfL https://github.com | sh -s -- -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           lake update
 
