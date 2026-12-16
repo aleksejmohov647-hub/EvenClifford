@@ -14,9 +14,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install elan and update manifest
+        uses: leanprover/lean-action@v1
+        with:
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: false
+
+      - name: Generate full lake-manifest.json
+        run: lake update
+
       - name: Build Lean 4 project with Mathlib cache
         uses: leanprover/lean-action@v1
         with:
-          lake-build-args: ""
           test: false
           lint: false
