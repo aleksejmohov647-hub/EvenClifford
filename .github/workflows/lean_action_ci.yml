@@ -29,11 +29,16 @@ jobs:
 
       - name: Install elan and Lean 4.37.0
         run: |
-          curl -sSfL https://githubusercontent.com | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
+          set -euo pipefail
+          HOST="https://githubusercontent.com"
+          curl -sSfL "https://${HOST}/leanprover/elan/master/elan-init.sh" | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lean" --version
 
       - name: Build and verify all Lean files
         run: |
+          set -euo pipefail
+          export PATH="$HOME/.elan/bin:$PATH"
           shopt -s nullglob
           mkdir -p build
           for f in Kritov_11_IntegralLatticeCl40.lean \
