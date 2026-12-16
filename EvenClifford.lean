@@ -359,5 +359,43 @@ theorem gClSkew_eq_so_of_skewElem
   rw [← hhalf]
   exact (gClSkew n).smul_mem ((2 : ℝ)⁻¹) hmem2
 
+/-- Канонический изоморфизм алгебр Ли для равных подалгебр `L₁ = L₂`. -/
+def lieEquivOfEq {L : Type*} [LieRing L] [LieAlgebra ℝ L]
+    {L₁ L₂ : LieSubalgebra ℝ L} (h : L₁ = L₂) :
+    L₁ ≃ₗ⁅ℝ⁆ L₂ :=
+  match h with
+  | rfl =>
+    { toFun := id
+      invFun := id
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl
+      map_add' := fun _ _ => rfl
+      map_smul' := fun _ _ => rfl
+      map_lie' := fun {_ _} => rfl }
+
+/-- Элементарный генератор вращения, упакованный как элемент подалгебры `so(α, ℝ)`. -/
+def skewElemSub {α : Type*} [Fintype α] [DecidableEq α] (u v : α) : so α :=
+  ⟨skewElem u v, skewElem_mem_so u v⟩
+
+/-- Условная форма Теоремы 1: если все внедиагональные вращения `skewElem u v` (`u ≠ v`)
+    принадлежат `gClSkew n`, то `gClSkew n` изоморфна как вещественная алгебра Ли всей `so (Ix n)`. -/
+def gClSkewEquivSoOfSkewElem (n : ℕ)
+    (hgen : ∀ u v : Ix n, u ≠ v → skewElem u v ∈ gClSkew n) :
+    gClSkew n ≃ₗ⁅ℝ⁆ so (Ix n) :=
+  lieEquivOfEq (gClSkew_eq_so_of_skewElem n hgen)
+
+/-- Размерность сжатого базиса для `Cl(4, 0)` равна `14`, что отвечает `so(14, ℝ)`. -/
+theorem cl40_card : Fintype.card (Ix 4) = 14 := by
+  have h := ix_card 4 (by decide)
+  norm_num at h
+  exact h
+
+/-- Существование биекции сжатого базиса `Ix 4` со стандартным множеством индексов `Fin 14`. -/
+theorem cl40_index_equiv : Nonempty (Ix 4 ≃ Fin 14) := by
+  have h : Fintype.card (Ix 4) = Fintype.card (Fin 14) := by
+    rw [cl40_card, Fintype.card_fin]
+  exact ⟨Fintype.equivOfCardEq h⟩
+
 end EvenCl
+
 
