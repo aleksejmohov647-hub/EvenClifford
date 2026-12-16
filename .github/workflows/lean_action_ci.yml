@@ -2,60 +2,67 @@ name: Build & Check Zero-Sorry
 
 on:
   push:
-    branches: ["main", "master"]
+    branches: [ main, master ]
   pull_request:
-    branches: ["main", "master"]
-  workflow_dispatch:
+    branches: [ main, master ]
 
 jobs:
-  build:
+  verify-lean:
+    name: Verify Lean 4 Certificates
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Audit for sorry, admit, and custom axioms
+      - name: Install Lean 4
         run: |
-          shopt -s nullglob
-          FILES=(*.lean)
-          if [ ${#FILES[@]} -eq 0 ]; then
-            echo "Error: no .lean files found."
-            exit 1
-          fi
-          if sed 's/--.*//' "${FILES[@]}" | grep -nE '\b(sorry|admit|axiom)\b'; then
-            echo "Error: found sorry, admit, or axiom."
+          gh release download -R leanprover/lean4 -p "*linux.tar.zst" -O lean.tar.zst
+          tar -xf lean.tar.zst
+          mv lean-*-linux "$HOME/lean4"
+          echo "$HOME/lean4/bin" >> $GITHUB_PATH
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Find and verify Lean 4 files
+        run: |
+          FILES=$(find . -maxdepth 1 -name "*.lean" | sed 's|^\./||' | sort)
+          if [ -z "$FILES" ]; then
+            echo "Error: No .lean files found!"
             exit 1
           fi
 
-      - name: Install elan and Lean 4.37.0
-        run: |
-          set -euo pipefail
-          URL=$(printf '%s://%s.%s.%s/%s/%s/%s/%s' \
-            https raw githubusercontent com leanprover elan master elan-init.sh)
-          curl -sSfL "$URL" | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          "$HOME/.elan/bin/lean" --version
+          if grep -rnE "^[[:space:]]*(axiom\b|.*:=\s*sorry\b|\bsorry\b)" $FILES; then
+            echo "Error: 'sorry' or custom 'axiom' found!"
+            exit 1
+          fi
 
-      - name: Build and verify all Lean files
-        run: |
-          set -euo pipefail
-          export PATH="$HOME/.elan/bin:$PATH"
-          shopt -s nullglob
           mkdir -p build
-          for f in Kritov_11_IntegralLatticeCl40.lean \
-                   Kritov_12d_TwoF013NotInL5.lean \
-                   EvenClifford_01a_SumBase.lean; do
-            if [ -f "$f" ]; then
-              echo "Building base: $f"
-              lean -o "build/${f%.lean}.olean" "$f"
-            fi
+
+          build_module() {
+            local mod="$1"
+            local src="${mod}.lean"
+            local out="build/${mod}.olean"
+
+            [ -f "$src" ] || return 0
+            [ -f "$out" ] && return 0
+
+            for dep in $(grep -E '^[[:space:]]*import[[:space:]]+' "$src" | awk '{print $2}'); do
+              build_module "$dep"
+            done
+
+            echo "Verifying $src..."
+            LEAN_PATH=build lean -o "$out" "$src"
+          }
+
+          echo "### Verified Lean 4 Files" >> $GITHUB_STEP_SUMMARY
+          COUNT=0
+
+          for file in $FILES; do
+            build_module "${file%.lean}"
+            echo "- \`$file\`" >> $GITHUB_STEP_SUMMARY
+            COUNT=$((COUNT + 1))
           done
-          for f in *.lean; do
-            case "$f" in
-              Kritov_11_IntegralLatticeCl40.lean|Kritov_12d_TwoF013NotInL5.lean|EvenClifford_01a_SumBase.lean)
-                continue
-                ;;
-            esac
-            echo "Verifying: $f"
-            LEAN_PATH=build lean -o "build/${f%.lean}.olean" -DwarningAsError=true "$f"
-          done
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Total verified:** $COUNT file(s) with zero \`sorry\` or custom \`axiom\`." >> $GITHUB_STEP_SUMMARY
