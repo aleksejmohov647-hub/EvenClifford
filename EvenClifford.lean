@@ -190,8 +190,8 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
       · simp only [List.filter_cons, Function.update_self]
         rw [filter_update_of_notMem s x xs hnodup.1]
         cases hsx : s x
-        · right; simp [hsx]
-        · left; simp [hsx]
+        · right; simp
+        · left; simp
       · have hmem_xs : i ∈ xs := by
           rw [List.mem_cons] at hmem
           rcases hmem with hxi | hxs
@@ -218,29 +218,23 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
     · norm_num
     · omega
 
-/-- Поэлементная формула для сопряжения диагональной матрицей `U n`. -/
-lemma conj_U_apply (n : ℕ) (M : Matrix (Ix n) (Ix n) ℝ) (t s : Ix n) :
-    (U n * M * (U n)ᵀ) t s = gradeSign t.1 * M t s * gradeSign s.1 := by
-  rw [U_transpose]
+/-- Поэлементная формула для умножения слева на `U n` (`(-1)^{|t|}` из формулы (3) статьи). -/
+lemma U_mul_apply (n : ℕ) (M : Matrix (Ix n) (Ix n) ℝ) (t s : Ix n) :
+    (U n * M) t s = gradeSign t.1 * M t s := by
   simp only [U, Matrix.mul_apply, Matrix.diagonal_apply]
-  rw [Finset.sum_eq_single s]
-  · rw [Finset.sum_eq_single t]
-    · simp
-    · intro x _ hxt
-      simp [Ne.symm hxt]
-    · intro ht
-      exact absurd (Finset.mem_univ t) ht
-  · intro y _ hys
-    simp [hys]
-  · intro hs
-    exact absurd (Finset.mem_univ s) hs
+  rw [Finset.sum_eq_single t]
+  · simp
+  · intro x _ hxt
+    simp [Ne.symm hxt]
+  · intro ht
+    exact absurd (Finset.mem_univ t) ht
 
-/-- Сопряжение матрицей `U n` переводит каждый сжатый генератор в `so(Ix n)`. -/
-theorem conj_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
-    U n * compAction n b i * (U n)ᵀ ∈ so (Ix n) := by
-  change (U n * compAction n b i * (U n)ᵀ)ᵀ = -(U n * compAction n b i * (U n)ᵀ)
+/-- Фазовое преобразование `U n * compAction n b i` переводит каждый сжатый генератор в `so(Ix n)`. -/
+theorem phase_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
+    U n * compAction n b i ∈ so (Ix n) := by
+  change (U n * compAction n b i)ᵀ = -(U n * compAction n b i)
   ext t s
-  simp only [Matrix.transpose_apply, Matrix.neg_apply, conj_U_apply]
+  simp only [Matrix.transpose_apply, Matrix.neg_apply, U_mul_apply]
   have hsym : compAction n b i s t = compAction n b i t s :=
     congrFun (congrFun (compAction_transpose n b i) s) t
   rw [hsym]
@@ -251,42 +245,15 @@ theorem conj_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
   · rw [if_neg h]
     ring
 
-/-- Гомоморфизм алгебр Ли сопряжения `Y ↦ U n * Y * (U n)ᵀ`. -/
-def conjHom (n : ℕ) : Matrix (Ix n) (Ix n) ℝ →ₗ⁅ℝ⁆ Matrix (Ix n) (Ix n) ℝ where
-  toFun Y := U n * Y * (U n)ᵀ
-  map_add' X Y := by
-    rw [Matrix.mul_add, Matrix.add_mul]
-  map_smul' c X := by simp
-  map_lie' {X Y} := by
-    simp only [Ring.lie_def]
-    have hU : (U n)ᵀ * U n = 1 := by rw [U_transpose]; exact U_mul_self n
-    calc
-      U n * (X * Y - Y * X) * (U n)ᵀ
-          = (U n * X * Y - U n * Y * X) * (U n)ᵀ := by
-            rw [Matrix.mul_sub, Matrix.mul_assoc, Matrix.mul_assoc]
-      _ = U n * X * (1 * Y) * (U n)ᵀ - U n * Y * (1 * X) * (U n)ᵀ := by
-            rw [Matrix.sub_mul, Matrix.one_mul, Matrix.one_mul]
-      _ = U n * X * ((U n)ᵀ * U n * Y) * (U n)ᵀ - U n * Y * ((U n)ᵀ * U n * X) * (U n)ᵀ := by
-            rw [hU]
-      _ = (U n * X * (U n)ᵀ) * (U n * Y * (U n)ᵀ) - (U n * Y * (U n)ᵀ) * (U n * X * (U n)ᵀ) := by
-            simp only [Matrix.mul_assoc]
+/-- Кососимметрическая подалгебра Ли `gClSkew n`, порождённая фазовыми генераторами `A_i = U_n L_i`, `B_i = U_n R_i`. -/
+def gClSkew (n : ℕ) : LieSubalgebra ℝ (Matrix (Ix n) (Ix n) ℝ) :=
+  LieSubalgebra.lieSpan ℝ (Matrix (Ix n) (Ix n) ℝ)
+    { M | ∃ (b : Bool) (i : Fin n), M = U n * compAction n b i }
 
-/-- Инволютивность сопряжения `conjHom n (conjHom n Y) = Y`. -/
-theorem conjHom_involutive (n : ℕ) (Y : Matrix (Ix n) (Ix n) ℝ) :
-    conjHom n (conjHom n Y) = Y := by
-  dsimp [conjHom]
-  rw [U_transpose]
-  calc
-    U n * (U n * Y * U n) * U n
-        = (U n * U n) * Y * (U n * U n) := by simp only [Matrix.mul_assoc]
-    _ = 1 * Y * 1 := by rw [U_mul_self n]
-    _ = Y := by simp
-
-/-- Верхняя граница: `U n * gCl(n) * U nᵀ ≤ so(Ix n)` для всех `n`. -/
-theorem conj_gCl_le_so (n : ℕ) : (gCl n).map (conjHom n) ≤ so (Ix n) := by
-  rw [LieSubalgebra.map_le_iff_le_comap, gCl, LieSubalgebra.lieSpan_le]
+/-- Верхняя граница: `gClSkew n ≤ so (Ix n)` для всех `n`. -/
+theorem gClSkew_le_so (n : ℕ) : gClSkew n ≤ so (Ix n) := by
+  rw [gClSkew, LieSubalgebra.lieSpan_le]
   rintro M ⟨b, i, rfl⟩
-  exact conj_generator_mem_so n b i
+  exact phase_generator_mem_so n b i
 
 end EvenCl
-
