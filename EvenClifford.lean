@@ -281,4 +281,83 @@ lemma skewElem_mem_so {α : Type*} [Fintype α] [DecidableEq α] (u v : α) :
   rw [swap_ite u j v i, swap_ite v j u i]
   ring
 
+/-- Диагональный элементарный генератор тождественно равен нулю. -/
+lemma skewElem_self {α : Type*} [Fintype α] [DecidableEq α] (u : α) :
+    skewElem u u = 0 := by
+  ext i j
+  simp only [skewElem_apply, Matrix.zero_apply, sub_self]
+
+/-- Любая кососимметрическая матрица в `so(α, ℝ)` раскладывается по базисным вращениям `skewElem u v`. -/
+lemma so_eq_sum_skewElem {α : Type*} [Fintype α] [DecidableEq α]
+    (A : Matrix α α ℝ) (hA : A ∈ so α) :
+    (2 : ℝ) • A = ∑ u : α, ∑ v : α, A u v • skewElem u v := by
+  have hskew : ∀ i j, A j i = -A i j := by
+    intro i j
+    have hij := congrFun (congrFun hA i) j
+    simpa [Matrix.transpose_apply] using hij
+  ext i j
+  simp only [Matrix.smul_apply, Matrix.sum_apply, smul_eq_mul, skewElem_apply]
+  simp_rw [mul_sub, Finset.sum_sub_distrib]
+  have hs1 : (∑ u : α, ∑ v : α, A u v * if u = i ∧ v = j then (1 : ℝ) else 0) = A i j := by
+    rw [Finset.sum_eq_single i]
+    · rw [Finset.sum_eq_single j]
+      · simp
+      · intro v _ hvj
+        have hne : ¬ (i = i ∧ v = j) := fun h => hvj h.2
+        rw [if_neg hne, mul_zero]
+      · intro hj
+        exact absurd (Finset.mem_univ j) hj
+    · intro u _ hui
+      apply Finset.sum_eq_zero
+      intro v _
+      have hne : ¬ (u = i ∧ v = j) := fun h => hui h.1
+      rw [if_neg hne, mul_zero]
+    · intro hi
+      exact absurd (Finset.mem_univ i) hi
+  have hs2 : (∑ u : α, ∑ v : α, A u v * if v = i ∧ u = j then (1 : ℝ) else 0) = A j i := by
+    rw [Finset.sum_eq_single j]
+    · rw [Finset.sum_eq_single i]
+      · simp
+      · intro v _ hvi
+        have hne : ¬ (v = i ∧ j = j) := fun h => hvi h.1
+        rw [if_neg hne, mul_zero]
+      · intro hi
+        exact absurd (Finset.mem_univ i) hi
+    · intro u _ huj
+      apply Finset.sum_eq_zero
+      intro v _
+      have hne : ¬ (v = i ∧ u = j) := fun h => huj h.2
+      rw [if_neg hne, mul_zero]
+    · intro hj
+      exact absurd (Finset.mem_univ j) hj
+  rw [hs1, hs2, hskew i j]
+  ring
+
+/-- Критерий равенства: если все внедиагональные вращения `skewElem u v` (`u ≠ v`) принадлежат `gClSkew n`,
+    то справедливо точное равенство `gClSkew n = so (Ix n)`. -/
+theorem gClSkew_eq_so_of_skewElem
+    (n : ℕ) (hgen : ∀ u v : Ix n, u ≠ v → skewElem u v ∈ gClSkew n) :
+    gClSkew n = so (Ix n) := by
+  have hall : ∀ u v : Ix n, skewElem u v ∈ gClSkew n := by
+    intro u v
+    by_cases huv : u = v
+    · subst huv
+      rw [skewElem_self]
+      exact (gClSkew n).zero_mem
+    · exact hgen u v huv
+  apply le_antisymm (gClSkew_le_so n)
+  intro A hA
+  have hsum := so_eq_sum_skewElem A hA
+  have hmem_sum : (∑ u : Ix n, ∑ v : Ix n, A u v • skewElem u v) ∈ (gClSkew n).toSubmodule := by
+    refine Submodule.sum_mem (gClSkew n).toSubmodule fun u _ =>
+      Submodule.sum_mem (gClSkew n).toSubmodule fun v _ => ?_
+    exact (gClSkew n).smul_mem (A u v) (hall u v)
+  rw [← hsum] at hmem_sum
+  have hmem2 : (2 : ℝ) • A ∈ gClSkew n := hmem_sum
+  have hhalf : ((2 : ℝ)⁻¹) • ((2 : ℝ) • A) = A := by
+    rw [smul_smul]; norm_num
+  rw [← hhalf]
+  exact (gClSkew n).smul_mem ((2 : ℝ)⁻¹) hmem2
+
 end EvenCl
+
