@@ -163,6 +163,16 @@ theorem U_mul_self (n : ℕ) : U n * U n = 1 := by
 theorem U_transpose (n : ℕ) : (U n)ᵀ = U n := by
   simp [U]
 
+/-- Фильтрация списка `l` не меняется при обновлении индекса `i ∉ l`. -/
+lemma filter_update_of_notMem {n : ℕ} (s : Word n) (i : Fin n) (l : List (Fin n)) (hi : i ∉ l) :
+    l.filter (fun j => Function.update s i (!s i) j) = l.filter (fun j => s j) := by
+  induction l with
+  | nil => rfl
+  | cons y ys ih =>
+    rw [List.mem_cons, not_or] at hi
+    have hyi : y ≠ i := Ne.symm hi.1
+    simp only [List.filter_cons, Function.update_of_ne hyi, ih hi.2]
+
 /-- Переворот бита `i` меняет степень `wordGrade` на `±1`, поэтому `gradeSign` меняет знак. -/
 lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
     gradeSign (Function.update s i (!s i)) = -gradeSign s := by
@@ -178,20 +188,10 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
       rw [List.nodup_cons] at hnodup
       rw [List.mem_cons] at hmem
       rcases hmem with hxi | hmem
-      · have hrest : xs.filter (fun j => Function.update s i (!s i) j) = xs.filter (fun j => s j) := by
-          have hnotmem : i ∉ xs := hxi ▸ hnodup.1
-          have hnodup_xs := hnodup.2
-          induction xs with
-          | nil => rfl
-          | cons y ys ihy =>
-            rw [List.mem_cons, not_or] at hnotmem
-            rw [List.nodup_cons] at hnodup_xs
-            have hyi : y ≠ i := Ne.symm hnotmem.1
-            simp only [List.filter_cons, Function.update_of_ne hyi]
-            rw [ihy hnotmem.2 hnodup_xs.2]
-        rw [hxi]
-        simp only [List.filter_cons, Function.update_self, hrest]
-        cases hsi : s i <;> simp
+      · subst hxi
+        rw [filter_update_of_notMem s x xs hnodup.1]
+        simp only [List.filter_cons, Function.update_self]
+        cases hsx : s x <;> simp
       · have hne : x ≠ i := fun h => hnodup.1 (h ▸ hmem)
         rcases ih hmem hnodup.2 with h1 | h2
         · left
@@ -214,24 +214,44 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
     · norm_num
     · omega
 
+/-- Поэлементная формула для сопряжения диагональной матрицей `U n`. -/
+lemma conj_U_apply (n : ℕ) (M : Matrix (Ix n) (Ix n) ℝ) (t s : Ix n) :
+    (U n * M * (U n)ᵀ) t s = gradeSign t.1 * M t s * gradeSign s.1 := by
+  rw [U_transpose]
+  simp only [U, Matrix.mul_apply, Matrix.diagonal_apply]
+  rw [Finset.sum_eq_single s]
+  · rw [Finset.sum_eq_single t]
+    · simp
+    · intro x _ hxt
+      simp [Ne.symm hxt]
+    · intro ht
+      exact absurd (Finset.mem_univ t) ht
+  · intro y _ hys
+    simp [Ne.symm hys]
+  · intro hs
+    exact absurd (Finset.mem_univ s) hs
+
 /-- Сопряжение матрицей `U n` переводит каждый сжатый генератор в `so(Ix n)`. -/
 theorem conj_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
     U n * compAction n b i * (U n)ᵀ ∈ so (Ix n) := by
   change (U n * compAction n b i * (U n)ᵀ)ᵀ = -(U n * compAction n b i * (U n)ᵀ)
-  rw [Matrix.transpose_mul, Matrix.transpose_mul, U_transpose, compAction_transpose]
   ext t s
-  simp only [U, Matrix.diagonal_mul, Matrix.mul_diagonal, Matrix.neg_apply, compAction, fullAction]
-  by_cases h : t.1 = Function.update s.1 i (!s.1 i)
-  · rw [if_pos h, h, gradeSign_update]
+  simp only [Matrix.transpose_apply, Matrix.neg_apply, conj_U_apply]
+  have hsym : compAction n b i s t = compAction n b i t s :=
+    congrFun (congrFun (compAction_transpose n b i) s) t
+  rw [hsym]
+  dsimp [compAction, fullAction]
+  split_ifs with h
+  · rw [h, gradeSign_update]
     ring
-  · rw [if_neg h]
-    ring
+  · ring
 
 /-- Гомоморфизм алгебр Ли сопряжения `Y ↦ U n * Y * (U n)ᵀ`. -/
 def conjHom (n : ℕ) : Matrix (Ix n) (Ix n) ℝ →ₗ⁅ℝ⁆ Matrix (Ix n) (Ix n) ℝ where
   toFun Y := U n * Y * (U n)ᵀ
-  map_add' X Y := by simp [Matrix.mul_add, Matrix.add_mul]
-  map_smul' c X := by simp [Matrix.mul_smul, Matrix.smul_mul]
+  map_add' X Y := by
+    rw [Matrix.mul_add, Matrix.add_mul]
+  map_smul' c X := by simp
   map_lie' {X Y} := by
     simp only [Ring.lie_def]
     have hU : (U n)ᵀ * U n = 1 := by rw [U_transpose]; exact U_mul_self n
