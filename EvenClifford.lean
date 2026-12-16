@@ -55,12 +55,21 @@ def gCl (n : ℕ) : LieSubalgebra ℝ (Matrix (Ix n) (Ix n) ℝ) :=
 def so (α : Type*) [Fintype α] [DecidableEq α] : LieSubalgebra ℝ (Matrix α α ℝ) where
   carrier := { A | Aᵀ = -A }
   zero_mem' := by simp
-  add_mem' {A B} hA hB := by simp [Matrix.transpose_add, hA, hB, add_comm]
-  smul_mem' c {A} hA := by simp [Matrix.transpose_smul, hA]
+  add_mem' {A B} hA hB := by
+    change (A + B)ᵀ = -(A + B)
+    change Aᵀ = -A at hA
+    change Bᵀ = -B at hB
+    rw [Matrix.transpose_add, hA, hB, neg_add]
+  smul_mem' c {A} hA := by
+    change (c • A)ᵀ = -(c • A)
+    change Aᵀ = -A at hA
+    rw [Matrix.transpose_smul, hA, smul_neg]
   lie_mem' {A B} hA hB := by
     change (A * B - B * A)ᵀ = -(A * B - B * A)
+    change Aᵀ = -A at hA
+    change Bᵀ = -B at hB
     rw [Matrix.transpose_sub, Matrix.transpose_mul, Matrix.transpose_mul, hA, hB]
-    simp [sub_eq_add_neg, add_comm]
+    simp [sub_eq_add_neg]
 
 /-- Мощность сжатого базиса `|Ix n| = 2^n - 2` при `n ≥ 1`. -/
 theorem ix_card (n : ℕ) (hn : 1 ≤ n) : Fintype.card (Ix n) = 2 ^ n - 2 := by
