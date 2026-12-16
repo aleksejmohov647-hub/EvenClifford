@@ -187,8 +187,8 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
     | cons x xs ih =>
       rw [List.nodup_cons] at hnodup
       rcases eq_or_ne x i with rfl | hne
-      · rw [filter_update_of_notMem s x xs hnodup.1]
-        simp only [List.filter_cons, Function.update_self]
+      · simp only [List.filter_cons, Function.update_self]
+        rw [filter_update_of_notMem s x xs hnodup.1]
         cases hsx : s x
         · right; simp [hsx]
         · left; simp [hsx]
