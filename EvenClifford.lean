@@ -163,4 +163,105 @@ theorem U_mul_self (n : ℕ) : U n * U n = 1 := by
 theorem U_transpose (n : ℕ) : (U n)ᵀ = U n := by
   simp [U]
 
+/-- Переворот бита `i` меняет степень `wordGrade` на `±1`, поэтому `gradeSign` меняет знак. -/
+lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
+    gradeSign (Function.update s i (!s i)) = -gradeSign s := by
+  have hlen : ∀ (l : List (Fin n)), i ∈ l → l.Nodup →
+      (l.filter (fun j => Function.update s i (!s i) j)).length + 1 =
+      (l.filter (fun j => s j)).length ∨
+      (l.filter (fun j => s j)).length + 1 =
+      (l.filter (fun j => Function.update s i (!s i) j)).length := by
+    intro l hmem hnodup
+    induction l with
+    | nil => cases hmem
+    | cons x xs ih =>
+      rw [List.nodup_cons] at hnodup
+      rw [List.mem_cons] at hmem
+      rcases hmem with hxi | hmem
+      · subst hxi
+        have hrest : xs.filter (fun j => Function.update s x (!s x) j) = xs.filter (fun j => s j) := by
+          have hnotmem := hnodup.1
+          have hnodup_xs := hnodup.2
+          induction xs with
+          | nil => rfl
+          | cons y ys ihy =>
+            rw [List.mem_cons, not_or] at hnotmem
+            rw [List.nodup_cons] at hnodup_xs
+            have hyx : y ≠ x := Ne.symm hnotmem.1
+            simp only [List.filter_cons, Function.update_of_ne hyx]
+            rw [ihy hnotmem.2 hnodup_xs.2]
+        simp only [List.filter_cons, Function.update_self, hrest]
+        cases hsx : s x <;> simp
+      · have hne : x ≠ i := fun h => hnodup.1 (h ▸ hmem)
+        rcases ih hmem hnodup.2 with h1 | h2
+        · left
+          simp only [List.filter_cons, Function.update_of_ne hne]
+          cases hsx : s x <;> simp <;> omega
+        · right
+          simp only [List.filter_cons, Function.update_of_ne hne]
+          cases hsx : s x <;> simp <;> omega
+  rcases hlen (List.finRange n) (List.mem_finRange i) (List.nodup_finRange n) with h1 | h2
+  · unfold gradeSign wordGrade
+    split_ifs with ha hb
+    · omega
+    · norm_num
+    · norm_num
+    · omega
+  · unfold gradeSign wordGrade
+    split_ifs with ha hb
+    · omega
+    · norm_num
+    · norm_num
+    · omega
+
+/-- Сопряжение матрицей `U n` переводит каждый сжатый генератор в `so(Ix n)`. -/
+theorem conj_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
+    U n * compAction n b i * (U n)ᵀ ∈ so (Ix n) := by
+  change (U n * compAction n b i * (U n)ᵀ)ᵀ = -(U n * compAction n b i * (U n)ᵀ)
+  rw [Matrix.transpose_mul, Matrix.transpose_mul, U_transpose, compAction_transpose]
+  ext t s
+  simp only [U, Matrix.diagonal_mul, Matrix.mul_diagonal, Matrix.neg_apply, compAction, fullAction]
+  by_cases h : t.1 = Function.update s.1 i (!s.1 i)
+  · rw [if_pos h, h, gradeSign_update]
+    ring
+  · rw [if_neg h]
+    ring
+
+/-- Гомоморфизм алгебр Ли сопряжения `Y ↦ U n * Y * (U n)ᵀ`. -/
+def conjHom (n : ℕ) : Matrix (Ix n) (Ix n) ℝ →ₗ⁅ℝ⁆ Matrix (Ix n) (Ix n) ℝ where
+  toFun Y := U n * Y * (U n)ᵀ
+  map_add' X Y := by simp [Matrix.mul_add, Matrix.add_mul]
+  map_smul' c X := by simp [Matrix.mul_smul, Matrix.smul_mul]
+  map_lie' {X Y} := by
+    simp only [Ring.lie_def]
+    have hU : (U n)ᵀ * U n = 1 := by rw [U_transpose]; exact U_mul_self n
+    calc
+      U n * (X * Y - Y * X) * (U n)ᵀ
+          = (U n * X * Y - U n * Y * X) * (U n)ᵀ := by
+            rw [Matrix.mul_sub, Matrix.mul_assoc, Matrix.mul_assoc]
+      _ = U n * X * (1 * Y) * (U n)ᵀ - U n * Y * (1 * X) * (U n)ᵀ := by
+            rw [Matrix.sub_mul, Matrix.one_mul, Matrix.one_mul]
+      _ = U n * X * ((U n)ᵀ * U n * Y) * (U n)ᵀ - U n * Y * ((U n)ᵀ * U n * X) * (U n)ᵀ := by
+            rw [hU]
+      _ = (U n * X * (U n)ᵀ) * (U n * Y * (U n)ᵀ) - (U n * Y * (U n)ᵀ) * (U n * X * (U n)ᵀ) := by
+            simp only [Matrix.mul_assoc]
+
+/-- Инволютивность сопряжения `conjHom n (conjHom n Y) = Y`. -/
+theorem conjHom_involutive (n : ℕ) (Y : Matrix (Ix n) (Ix n) ℝ) :
+    conjHom n (conjHom n Y) = Y := by
+  dsimp [conjHom]
+  rw [U_transpose]
+  calc
+    U n * (U n * Y * U n) * U n
+        = (U n * U n) * Y * (U n * U n) := by simp only [Matrix.mul_assoc]
+    _ = 1 * Y * 1 := by rw [U_mul_self n]
+    _ = Y := by simp
+
+/-- Верхняя граница: `U n * gCl(n) * U nᵀ ≤ so(Ix n)` для всех `n`. -/
+theorem conj_gCl_le_so (n : ℕ) : (gCl n).map (conjHom n) ≤ so (Ix n) := by
+  rw [gCl, LieSubalgebra.lieSpan_le]
+  rintro _ ⟨b, i, rfl⟩
+  exact conj_generator_mem_so n b i
+
 end EvenCl
+
