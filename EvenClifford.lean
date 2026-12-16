@@ -272,7 +272,6 @@ lemma skewElem_mem_so {α : Type*} [Fintype α] [DecidableEq α] (u v : α) :
   change (skewElem u v)ᵀ = -skewElem u v
   ext i j
   simp only [Matrix.transpose_apply, Matrix.neg_apply, skewElem_apply]
-  by_cases h1 : u = j <;> by_cases h2 : v = i <;> by_cases h3 : v = j <;> by_cases h4 : u = i <;>
-    simp [h1, h2, h3, h4]
+  split_ifs <;> first | ring | exfalso; tauto
 
 end EvenCl
