@@ -178,20 +178,20 @@ lemma gradeSign_update {n : ℕ} (s : Word n) (i : Fin n) :
       rw [List.nodup_cons] at hnodup
       rw [List.mem_cons] at hmem
       rcases hmem with hxi | hmem
-      · subst hxi
-        have hrest : xs.filter (fun j => Function.update s x (!s x) j) = xs.filter (fun j => s j) := by
-          have hnotmem := hnodup.1
+      · have hrest : xs.filter (fun j => Function.update s i (!s i) j) = xs.filter (fun j => s j) := by
+          have hnotmem : i ∉ xs := hxi ▸ hnodup.1
           have hnodup_xs := hnodup.2
           induction xs with
           | nil => rfl
           | cons y ys ihy =>
             rw [List.mem_cons, not_or] at hnotmem
             rw [List.nodup_cons] at hnodup_xs
-            have hyx : y ≠ x := Ne.symm hnotmem.1
-            simp only [List.filter_cons, Function.update_of_ne hyx]
+            have hyi : y ≠ i := Ne.symm hnotmem.1
+            simp only [List.filter_cons, Function.update_of_ne hyi]
             rw [ihy hnotmem.2 hnodup_xs.2]
+        rw [hxi]
         simp only [List.filter_cons, Function.update_self, hrest]
-        cases hsx : s x <;> simp
+        cases hsi : s i <;> simp
       · have hne : x ≠ i := fun h => hnodup.1 (h ▸ hmem)
         rcases ih hmem hnodup.2 with h1 | h2
         · left
@@ -259,9 +259,8 @@ theorem conjHom_involutive (n : ℕ) (Y : Matrix (Ix n) (Ix n) ℝ) :
 
 /-- Верхняя граница: `U n * gCl(n) * U nᵀ ≤ so(Ix n)` для всех `n`. -/
 theorem conj_gCl_le_so (n : ℕ) : (gCl n).map (conjHom n) ≤ so (Ix n) := by
-  rw [gCl, LieSubalgebra.lieSpan_le]
+  rw [LieSubalgebra.map_le_iff_le_comap, gCl, LieSubalgebra.lieSpan_le]
   rintro _ ⟨b, i, rfl⟩
   exact conj_generator_mem_so n b i
 
 end EvenCl
-
