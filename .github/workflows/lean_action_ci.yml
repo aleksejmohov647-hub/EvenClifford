@@ -16,7 +16,13 @@ jobs:
 
       - name: Audit for sorry, admit, and custom axioms
         run: |
-          if sed 's/--.*//' *.lean | grep -nE '\b(sorry|admit|axiom)\b'; then
+          shopt -s nullglob
+          FILES=(*.lean)
+          if [ ${#FILES[@]} -eq 0 ]; then
+            echo "Error: no .lean files found."
+            exit 1
+          fi
+          if sed 's/--.*//' "${FILES[@]}" | grep -nE '\b(sorry|admit|axiom)\b'; then
             echo "Error: found sorry, admit, or axiom."
             exit 1
           fi
@@ -26,12 +32,24 @@ jobs:
           curl -sSfL https://githubusercontent.com | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Build and verify all 6 modules
+      - name: Build and verify all Lean files
         run: |
+          shopt -s nullglob
           mkdir -p build
-          lean -o build/Kritov_11_IntegralLatticeCl40.olean Kritov_11_IntegralLatticeCl40.lean
-          lean -o build/Kritov_12d_TwoF013NotInL5.olean Kritov_12d_TwoF013NotInL5.lean
-          lean -o build/EvenClifford_01a_SumBase.olean EvenClifford_01a_SumBase.lean
-          LEAN_PATH=build lean -DwarningAsError=true Cl40_Exact_F013.lean
-          LEAN_PATH=build lean -DwarningAsError=true Cl40_Tree256.lean
-          LEAN_PATH=build lean -DwarningAsError=true Cl40_PairedBridge.lean
+          for f in Kritov_11_IntegralLatticeCl40.lean \
+                   Kritov_12d_TwoF013NotInL5.lean \
+                   EvenClifford_01a_SumBase.lean; do
+            if [ -f "$f" ]; then
+              echo "Building base: $f"
+              lean -o "build/${f%.lean}.olean" "$f"
+            fi
+          done
+          for f in *.lean; do
+            case "$f" in
+              Kritov_11_IntegralLatticeCl40.lean|Kritov_12d_TwoF013NotInL5.lean|EvenClifford_01a_SumBase.lean)
+                continue
+                ;;
+            esac
+            echo "Verifying: $f"
+            LEAN_PATH=build lean -o "build/${f%.lean}.olean" -DwarningAsError=true "$f"
+          done
