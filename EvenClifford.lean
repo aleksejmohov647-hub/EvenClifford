@@ -1,5 +1,6 @@
 import Mathlib.Algebra.Lie.SkewAdjoint
 import Mathlib.LinearAlgebra.CliffordAlgebra.Basic
+import Mathlib.Data.Real.Basic
 import Mathlib.Data.Fintype.Card
 
 open scoped Matrix
@@ -42,7 +43,10 @@ def gCl (n : ℕ) : LieSubalgebra ℝ (Matrix (Ix n) (Ix n) ℝ) :=
   LieSubalgebra.lieSpan ℝ (Matrix (Ix n) (Ix n) ℝ)
     { M | ∃ (b : Bool) (i : Fin n), M = compAction n b i }
 
-def ofReal (n : ℕ) (A : LieAlgebra.Orthogonal.so (Ix n) ℝ) : Matrix (Ix n) (Ix n) ℝ :=
+abbrev so (α : Type*) [Fintype α] [DecidableEq α] :=
+  Matrix.skewAdjointSubalgebra (Matrix α α ℝ)
+
+def ofReal (n : ℕ) (A : so (Ix n)) : Matrix (Ix n) (Ix n) ℝ :=
   A.1
 
 theorem ix_card (n : ℕ) (hn : 1 ≤ n) : Fintype.card (Ix n) = 2 ^ n - 2 := by
@@ -59,16 +63,18 @@ theorem ix_card (n : ℕ) (hn : 1 ≤ n) : Fintype.card (Ix n) = 2 ^ n - 2 := by
         by_cases h0 : w ⟨0, by omega⟩ = true
         · refine ⟨true, Subtype.ext (funext fun i => ?_)⟩
           by_contra hi
-          have hfalse : w i = false := Bool.eq_false_iff.mpr hi
+          have hfalse : w i = false := by cases hwi : w i <;> simp_all
           exact hw ⟨⟨⟨0, by omega⟩, h0⟩, ⟨i, hfalse⟩⟩
-        · have h0f : w ⟨0, by omega⟩ = false := Bool.eq_false_iff.mpr h0
+        · have h0f : w ⟨0, by omega⟩ = false := by cases hw0 : w ⟨0, by omega⟩ <;> simp_all
           refine ⟨false, Subtype.ext (funext fun i => ?_)⟩
           by_contra hi
-          have htrue : w i = true := Bool.not_eq_false.mp hi
+          have htrue : w i = true := by cases hwi : w i <;> simp_all
           exact hw ⟨⟨i, htrue⟩, ⟨⟨0, by omega⟩, h0f⟩⟩
     rw [← Fintype.card_congr (Equiv.ofBijective f hbij)]
     simp
   have hsum := Fintype.card_subtype_compl (fun w : Word n => (∃ i, w i = true) ∧ (∃ i, w i = false))
+  change Fintype.card (Ix n) + Fintype.card { w : Word n // ¬ ((∃ i, w i = true) ∧ (∃ i, w i = false)) } =
+    Fintype.card (Word n) at hsum
   omega
 
 theorem column_rule {n : ℕ} {S : Type*} [Ring S] [Algebra ℝ S] (e : Fin n → S)
@@ -81,15 +87,15 @@ theorem column_rule {n : ℕ} {S : Type*} [Ring S] [Algebra ℝ S] (e : Fin n �
 
 theorem theorem1_even (n : ℕ) (hn : 4 ≤ n) (he : Even n) :
     (fun Y => U n * Y * Matrix.conjTranspose (U n)) '' (gCl n : Set (Matrix (Ix n) (Ix n) ℝ)) =
-      (ofReal n) '' (Set.univ : Set (LieAlgebra.Orthogonal.so (Ix n) ℝ)) := by
+      (ofReal n) '' (Set.univ : Set (so (Ix n))) := by
   sorry
 
 noncomputable def evenEquiv (n : ℕ) (hn : 4 ≤ n) (he : Even n) :
-    gCl n ≃ₗ[ℝ] LieAlgebra.Orthogonal.so (Ix n) ℝ := by
+    gCl n ≃ₗ[ℝ] so (Ix n) := by
   sorry
 
 noncomputable def cl40Equiv :
-    gCl 4 ≃ₗ[ℝ] LieAlgebra.Orthogonal.so (Fin 14) ℝ := by
+    gCl 4 ≃ₗ[ℝ] so (Fin 14) := by
   sorry
 
 end EvenCl
