@@ -424,7 +424,50 @@ lemma IsSign.ne_neg_self {s : ℝ} (hs : IsSign s) : -s ≠ s := by
 lemma IsSign.inv_eq_self {s : ℝ} (hs : IsSign s) : s⁻¹ = s := by
   rcases hs with rfl | rfl <;> norm_num
 
+lemma gradeSign_compWord_of_even {n : ℕ} (hn : n % 2 = 0) (w : Word n) :
+    gradeSign (compWord w) = gradeSign w := by
+  have hsum := wordGrade_add_compWord w
+  unfold gradeSign
+  split_ifs with h1 h2
+  · rfl
+  · omega
+  · omega
+  · rfl
+
+def compIx {n : ℕ} (x : Ix n) : Ix n :=
+  ⟨compWord x.1,
+    let ⟨⟨i, hi⟩, ⟨j, hj⟩⟩ := x.2
+    ⟨⟨j, by simp [compWord, hj]⟩, ⟨i, by simp [compWord, hi]⟩⟩⟩
+
+lemma compIx_involutive {n : ℕ} : Function.Involutive (@compIx n) :=
+  fun x => Subtype.ext (compWord_compWord x.1)
+
+@[simp]
+lemma compIx_compIx {n : ℕ} (x : Ix n) : compIx (compIx x) = x :=
+  compIx_involutive x
+
+lemma compIx_eq_iff {n : ℕ} (x y : Ix n) : compIx x = y ↔ x = compIx y := by
+  constructor <;> rintro rfl <;> exact (compIx_compIx _).symm
+
+lemma compIx_injective {n : ℕ} : Function.Injective (@compIx n) :=
+  compIx_involutive.injective
+
+def compIxEquiv (n : ℕ) : Equiv.Perm (Ix n) :=
+  { toFun := compIx
+    invFun := compIx
+    left_inv := compIx_involutive
+    right_inv := compIx_involutive }
+
+@[simp]
+lemma compIxEquiv_apply {n : ℕ} (x : Ix n) : compIxEquiv n x = compIx x :=
+  rfl
+
+@[simp]
+lemma compIxEquiv_symm {n : ℕ} : (compIxEquiv n).symm = compIxEquiv n :=
+  rfl
+
 end EvenCl
+
 
 
 
