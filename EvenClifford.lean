@@ -235,8 +235,8 @@ theorem phase_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
   change (U n * compAction n b i)ᵀ = -(U n * compAction n b i)
   ext t s
   simp only [Matrix.transpose_apply, Matrix.neg_apply, U_mul_apply]
-  have hsym : compAction n b i s t = compAction n b i t s :=
-    congrFun (congrFun (compAction_transpose n b i) s) t
+  have hsym : compAction n b i s t = compAction n b i t s := by
+    simpa [Matrix.transpose_apply] using (congrFun (congrFun (compAction_transpose n b i) s) t).symm
   rw [hsym]
   dsimp [compAction, fullAction]
   by_cases h : t.1 = Function.update s.1 i (!s.1 i)
@@ -244,6 +244,7 @@ theorem phase_generator_mem_so (n : ℕ) (b : Bool) (i : Fin n) :
     ring
   · rw [if_neg h]
     ring
+
 
 /-- Кососимметрическая подалгебра Ли `gClSkew n`, порождённая фазовыми генераторами `A_i = U_n L_i`, `B_i = U_n R_i`. -/
 def gClSkew (n : ℕ) : LieSubalgebra ℝ (Matrix (Ix n) (Ix n) ℝ) :=
