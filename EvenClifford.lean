@@ -269,9 +269,16 @@ lemma skewElem_apply {α : Type*} [Fintype α] [DecidableEq α] (u v i j : α) :
 /-- Каждый элементарный генератор `skewElem u v` лежит в `so(α, ℝ)`. -/
 lemma skewElem_mem_so {α : Type*} [Fintype α] [DecidableEq α] (u v : α) :
     skewElem u v ∈ so α := by
+  have swap_ite : ∀ (a b c d : α),
+      (if a = b ∧ c = d then (1 : ℝ) else 0) = (if c = d ∧ a = b then 1 else 0) := by
+    intro a b c d
+    by_cases h : a = b ∧ c = d
+    · rw [if_pos h, if_pos ⟨h.2, h.1⟩]
+    · rw [if_neg h, if_neg (fun h' => h ⟨h'.2, h'.1⟩)]
   change (skewElem u v)ᵀ = -skewElem u v
   ext i j
   simp only [Matrix.transpose_apply, Matrix.neg_apply, skewElem_apply]
-  split_ifs <;> first | ring | exfalso; tauto
+  rw [swap_ite u j v i, swap_ite v j u i]
+  ring
 
 end EvenCl
