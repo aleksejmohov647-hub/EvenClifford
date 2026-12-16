@@ -396,6 +396,35 @@ theorem cl40_index_equiv : Nonempty (Ix 4 ≃ Fin 14) := by
     rw [cl40_card, Fintype.card_fin]
   exact ⟨Fintype.equivOfCardEq h⟩
 
+/-- Допустимый знак `s ∈ {1, -1}` из раздела 2 статьи. -/
+def IsSign (s : ℝ) : Prop :=
+  s = 1 ∨ s = -1
+
+lemma IsSign.one : IsSign 1 := Or.inl rfl
+
+lemma IsSign.neg_one : IsSign (-1) := Or.inr rfl
+
+lemma IsSign.neg {s : ℝ} (hs : IsSign s) : IsSign (-s) := by
+  rcases hs with rfl | rfl
+  · exact Or.inr rfl
+  · exact Or.inl (by norm_num)
+
+lemma IsSign.mul_self {s : ℝ} (hs : IsSign s) : s * s = 1 := by
+  rcases hs with rfl | rfl <;> norm_num
+
+lemma IsSign.mul {s t : ℝ} (hs : IsSign s) (ht : IsSign t) : IsSign (s * t) := by
+  rcases hs with rfl | rfl <;> rcases ht with rfl | rfl <;> norm_num [IsSign]
+
+lemma IsSign.ne_zero {s : ℝ} (hs : IsSign s) : s ≠ 0 := by
+  rcases hs with rfl | rfl <;> norm_num
+
+lemma IsSign.ne_neg_self {s : ℝ} (hs : IsSign s) : -s ≠ s := by
+  rcases hs with rfl | rfl <;> norm_num
+
+lemma IsSign.inv_eq_self {s : ℝ} (hs : IsSign s) : s⁻¹ = s := by
+  rcases hs with rfl | rfl <;> norm_num
+
 end EvenCl
+
 
 
