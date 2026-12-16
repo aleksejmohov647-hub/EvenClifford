@@ -1,4 +1,4 @@
-name: Build & Check Zero-Sorry (Mathlib)
+name: Build & Check Zero-Sorry
 
 on:
   push:
@@ -14,19 +14,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install elan and update manifest
-        uses: leanprover/lean-action@v1
-        with:
-          build: false
-          test: false
-          lint: false
-          use-mathlib-cache: false
+      - name: Audit for sorry, admit, and custom axioms
+        run: |
+          if sed 's/--.*//' *.lean | grep -nE '\b(sorry|admit|axiom)\b'; then
+            echo "Error: found sorry, admit, or axiom."
+            exit 1
+          fi
 
-      - name: Generate full lake-manifest.json
-        run: lake update
+      - name: Install elan and Lean 4.37.0
+        run: |
+          curl -sSfL https://githubusercontent.com | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
 
-      - name: Build Lean 4 project with Mathlib cache
-        uses: leanprover/lean-action@v1
-        with:
-          test: false
-          lint: false
+      - name: Build and verify all 6 modules
+        run: |
+          mkdir -p build
+          lean -o build/Kritov_11_IntegralLatticeCl40.olean Kritov_11_IntegralLatticeCl40.lean
+          lean -o build/Kritov_12d_TwoF013NotInL5.olean Kritov_12d_TwoF013NotInL5.lean
+          lean -o build/EvenClifford_01a_SumBase.olean EvenClifford_01a_SumBase.lean
+          LEAN_PATH=build lean -DwarningAsError=true Cl40_Exact_F013.lean
+          LEAN_PATH=build lean -DwarningAsError=true Cl40_Tree256.lean
+          LEAN_PATH=build lean -DwarningAsError=true Cl40_PairedBridge.lean
