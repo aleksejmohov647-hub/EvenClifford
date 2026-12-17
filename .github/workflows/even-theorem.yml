@@ -1,0 +1,62 @@
+# Save as .github/workflows/even-theorem.yml
+# Put the original AACA_Theorem1_Even_Lean4.zip at the repository root.
+# This job checks only the archived proof. It never writes to the repository.
+name: Theorem 1 (even n) with Mathlib
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'AACA_Theorem1_Even_Lean4.zip'
+      - '.github/workflows/even-theorem.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Check the original ZIP and extract only the source and build files
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=AACA_Theorem1_Even_Lean4.zip
+          echo "bded432bb0a8c1d955d03aef179bf599b70a009a15455816a6b67042106dca75  $archive" | sha256sum -c -
+          mkdir proof-ci
+          unzip -q -j "$archive" EvenClifford/{lean-toolchain,lakefile.toml,lake-manifest.json,EvenClifford.lean} -d proof-ci
+          cd proof-ci
+          cat lean-toolchain
+          sha256sum EvenClifford.lean
+
+      - name: Install the pinned Lean toolchain and fetch the Mathlib cache
+        uses: leanprover/lean-action@fe408643ea7367d8c0404a8be3975bb145f5fb64 # v1.7.0
+        with:
+          lake-package-directory: proof-ci
+          auto-config: false
+          use-github-cache: false
+          use-mathlib-cache: true
+
+      - name: Recheck the proof and audit its three main declarations
+        working-directory: proof-ci
+        shell: bash
+        run: |
+          set -euo pipefail
+          lake env lean --version
+          lake env lean -DwarningAsError=true EvenClifford.lean | tee lean-output.txt
+          for decl in theorem1_even evenEquiv cl40Equiv; do
+            grep -Fx "'EvenCl.$decl' depends on axioms: [propext, Classical.choice, Quot.sound]" lean-output.txt
+          done
+          {
+            echo '### Theorem 1 for even n ≥ 4, Euclidean signature'
+            echo 'Checked the archived Lean source. The lattice modules are outside this job.'
+            echo '~~~text'
+            sha256sum EvenClifford.lean
+            grep -E "^'EvenCl\.(theorem1_even|evenEquiv|cl40Equiv)' depends on axioms:" lean-output.txt
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
